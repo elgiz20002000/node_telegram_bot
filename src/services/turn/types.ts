@@ -1,4 +1,5 @@
 import type { TurnAttachment } from "../open-ai-api/attachments.ts";
+import type { DocumentText } from "../documents/passages.ts";
 import type { SourceKind } from "../conversation/types.ts";
 
 export type { TurnAttachment };
@@ -17,11 +18,15 @@ export interface TurnInput {
     promptText: string;
     attachments?: TurnAttachment[];
     mediaMeta?: Record<string, unknown>;
+    /** The complete text of an attached document, for searching in later turns. */
+    document?: DocumentText;
 }
 
 export interface TurnResult {
     conversationId: number;
     replyText: string;
-    /** True when this Telegram message was already processed — caller should not reply again. */
+    /** Pass to `markReplyDelivered` once Telegram has accepted the reply. */
+    replyMessageId: number;
+    /** True when this Telegram message was already answered — caller should not reply again. */
     duplicate: boolean;
 }

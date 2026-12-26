@@ -8,7 +8,7 @@ import type { TurnInput } from "../../../turn/types.ts";
 export async function normalizePhoto(bot: TelegramBot, msg: Message): Promise<TurnInput> {
     const photos = msg.photo!;
     const largest = photos[photos.length - 1]!;
-    const { localPath, cleanup } = await downloadToTempDir(bot, largest.file_id);
+    const { localPath, cleanup } = await downloadToTempDir(bot, largest);
     try {
         const attachment = await attachUploadedFile(localPath, (fileId) => ({
             type: "input_image",

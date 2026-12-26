@@ -1,9 +1,9 @@
 import type TelegramBot from "node-telegram-bot-api";
-import { withAssistantTurn } from "./withAssistantTurn.ts";
+import type { StartTurn } from "./withAssistantTurn.ts";
 
-export function registerPhotoHandler(bot: TelegramBot): void {
+export function registerPhotoHandler(bot: TelegramBot, startTurn: StartTurn): void {
     bot.on("photo", async (msg) => {
         if (!msg.photo?.length) return;
-        await withAssistantTurn(bot, msg, "photo");
+        await startTurn(bot, msg, "photo");
     });
 }
