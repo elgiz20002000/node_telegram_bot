@@ -2,6 +2,10 @@ import fs from "fs";
 import os from "os";
 import path from "path";
 import type TelegramBot from "node-telegram-bot-api";
+import { UserFacingError } from "./userFacingError.ts";
+
+/** Telegram refuses to serve bots files larger than this. */
+const MAX_DOWNLOAD_BYTES = 20 * 1024 * 1024;
 
 export interface DownloadedFile {
     localPath: string;
@@ -14,11 +18,19 @@ export interface DownloadedFile {
  * directory is read-only or wiped on restart in most container runtimes,
  * and being shared across concurrent downloads is a collision surface.
  */
-export async function downloadToTempDir(bot: TelegramBot, fileId: string): Promise<DownloadedFile> {
+export async function downloadToTempDir(
+    bot: TelegramBot,
+    file: { file_id: string; file_size?: number },
+): Promise<DownloadedFile> {
+    if ((file.file_size ?? 0) > MAX_DOWNLOAD_BYTES) {
+        throw new UserFacingError("That file is too big. Telegram only lets me open files up to 20 MB.");
+    }
     const dir = await fs.promises.mkdtemp(path.join(os.tmpdir(), "tgbot-"));
-    const localPath = await bot.downloadFile(fileId, dir);
-    return {
-        localPath,
-        cleanup: () => fs.promises.rm(dir, { recursive: true, force: true }),
-    };
+    const cleanup = () => fs.promises.rm(dir, { recursive: true, force: true });
+    try {
+        return { localPath: await bot.downloadFile(file.file_id, dir), cleanup };
+    } catch (error) {
+        await cleanup();
+        throw error;
+    }
 }

@@ -6,6 +6,9 @@ declare namespace NodeJS {
         DATABASE_URL: string;
         REDIS_URL?: string;
         QUEUE_SHARDS?: string;
+        ALLOWED_USER_IDS?: string;
+        DAILY_MESSAGE_LIMIT?: string;
+        RETENTION_DAYS?: string;
         OPENAI_MODEL?: string;
         OPENAI_SUMMARY_MODEL?: string;
         OPENAI_EMBEDDING_MODEL?: string;

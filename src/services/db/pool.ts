@@ -12,3 +12,7 @@ export const pool = new Pool({
     connectionString: env.databaseUrl,
     max: 5,
 });
+
+// Hosted Postgres closes idle connections. The pool replaces them by itself, but
+// without a listener Node treats the event as fatal and exits.
+pool.on("error", (error) => console.error("Idle database connection dropped", error));

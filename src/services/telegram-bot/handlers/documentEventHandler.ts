@@ -1,9 +1,9 @@
 import type TelegramBot from "node-telegram-bot-api";
-import { withAssistantTurn } from "./withAssistantTurn.ts";
+import type { StartTurn } from "./withAssistantTurn.ts";
 
-export function registerDocumentHandler(bot: TelegramBot): void {
+export function registerDocumentHandler(bot: TelegramBot, startTurn: StartTurn): void {
     bot.on("document", async (msg) => {
         if (!msg.document) return;
-        await withAssistantTurn(bot, msg, "document");
+        await startTurn(bot, msg, "document");
     });
 }

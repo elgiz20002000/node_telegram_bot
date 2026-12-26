@@ -16,12 +16,19 @@ function readString(name: string, fallback?: string): string {
 function readInt(name: string, fallback: number): number {
     const raw = process.env[name];
     if (raw === undefined || raw === "") return fallback;
-    const value = Number.parseInt(raw, 10);
-    if (Number.isNaN(value)) {
-        errors.push(`${name} must be an integer, got "${raw}"`);
+    // Not parseInt, which would read "1y" as 1.
+    if (!/^\d+$/.test(raw)) {
+        errors.push(`${name} must be a whole number, got "${raw}"`);
         return fallback;
     }
-    return value;
+    return Number(raw);
+}
+
+function readIntList(name: string): number[] {
+    const items = (process.env[name] ?? "").split(",").map((item) => item.trim()).filter(Boolean);
+    const values = items.map(Number);
+    if (!values.every(Number.isSafeInteger)) errors.push(`${name} must be a comma-separated list of integers`);
+    return values;
 }
 
 function readRole(name: string, fallback: Role): Role {
@@ -45,6 +52,9 @@ export const env = {
     summaryTriggerMessages: readInt("SUMMARY_TRIGGER_MESSAGES", 40),
     summaryKeepRecent: readInt("SUMMARY_KEEP_RECENT", 20),
     queueShards: readInt("QUEUE_SHARDS", 16),
+    allowedUserIds: readIntList("ALLOWED_USER_IDS"),
+    dailyMessageLimit: readInt("DAILY_MESSAGE_LIMIT", 0),
+    retentionDays: readInt("RETENTION_DAYS", 365),
 } as const;
 
 if (errors.length > 0) {

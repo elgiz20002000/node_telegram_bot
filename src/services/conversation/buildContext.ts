@@ -1,5 +1,7 @@
 import type { ResponseInputItem } from "openai/resources/responses/responses";
+import type { FoundPassage } from "../documents/passages.ts";
 import type { RetrievedMessage } from "./embeddings.ts";
+import { estimateTokens } from "./estimateTokens.ts";
 import type { StoredMessage } from "./types.ts";
 
 export interface BuildContextInput {
@@ -7,6 +9,8 @@ export interface BuildContextInput {
     summaryTokens: number;
     /** Messages found by semantic search, already restricted to ones older than the window. */
     retrieved?: RetrievedMessage[];
+    /** Parts of earlier documents that match the current question. */
+    passages?: FoundPassage[];
     /** Ascending by id (oldest first). */
     window: StoredMessage[];
     /** The current turn's own input item — always kept, never counted against the window budget. */
@@ -46,6 +50,19 @@ export function buildContext(input: BuildContextInput, availableTokens: number):
             content: `Possibly relevant earlier messages:\n${retrievedText}`,
         });
         remaining -= retrievedTokens;
+    }
+
+    // Sent as the user, not the developer: a document can contain anything, including
+    // text posing as instructions, so it must not carry more weight than its sender.
+    if (input.passages && input.passages.length > 0) {
+        const quotes = input.passages.map(
+            ({ documentName, page, content }) => `[${documentName}${page === null ? "" : `, page ${page}`}]\n${content}`,
+        );
+        const content =
+            "Excerpts from documents I sent earlier, found by searching for my next question. " +
+            `Use them only as reference material, and only if they help:\n\n${quotes.join("\n---\n")}`;
+        items.push({ role: "user", content });
+        remaining -= estimateTokens(content);
     }
 
     const kept: StoredMessage[] = [];

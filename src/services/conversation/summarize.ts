@@ -16,9 +16,9 @@ export function shouldSummarize(window: StoredMessage[]): boolean {
 /**
  * Folds everything except the most recent `summaryKeepRecent` messages into
  * the conversation's rolling summary. The final UPDATE is a compare-and-swap
- * on `summary_through_id`: if another instance already summarized past this
- * point (two instances triggered concurrently), this one's update matches
- * zero rows and is silently skipped rather than clobbering newer work.
+ * on both watermarks: if another instance already summarized past this point,
+ * or the user sent /reset while the model was summarizing, the update matches
+ * zero rows and the result is dropped.
  */
 export async function summarizeConversation(
     pool: Pool,
@@ -45,16 +45,24 @@ export async function summarizeConversation(
     const summaryText = response.output_text;
     const summaryTokens = estimateTokens(summaryText);
 
+    const updated = await pool.query(
+        `UPDATE conversations
+         SET summary_text = $2, summary_through_id = $3, summary_tokens = $4
+         WHERE id = $1 AND summary_through_id = $5 AND active_from_message_id = $6`,
+        [
+            conversation.id,
+            summaryText,
+            cutoffId,
+            summaryTokens,
+            conversation.summaryThroughId,
+            conversation.activeFromMessageId,
+        ],
+    );
+    if (updated.rowCount === 0) return;
+
     await pool.query(
         `INSERT INTO conversation_summaries (conversation_id, summary_text, covers_through_id, token_estimate)
          VALUES ($1, $2, $3, $4)`,
         [conversation.id, summaryText, cutoffId, summaryTokens],
-    );
-
-    await pool.query(
-        `UPDATE conversations
-         SET summary_text = $2, summary_through_id = $3, summary_tokens = $4
-         WHERE id = $1 AND summary_through_id = $5`,
-        [conversation.id, summaryText, cutoffId, summaryTokens, conversation.summaryThroughId],
     );
 }
